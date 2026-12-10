@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TP Argo CD : supervision Prometheus &amp; Grafana</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#fff; --ink:#1d2433; --muted:#5b6578; --line:#e3e7ef;
+    --blue:#326ce5; --blue-l:#e8effd; --green:#1f9d63; --green-l:#e4f6ed;
+    --orange:#e8831a; --orange-l:#fdf0e1; --red:#d64545; --red-l:#fbe7e7;
+    --purple:#7a4fd6; --purple-l:#efe9fb; --teal:#0e8a8a; --teal-l:#e0f4f4; --code:#0f172a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.65}
+  header{background:linear-gradient(135deg,#0f2a6b,#326ce5);color:#fff;padding:46px 24px 38px;text-align:center}
+  header h1{margin:0 0 8px;font-size:2.1rem}
+  header p{margin:4px 0;opacity:.92}
+  .badges{margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .badges span{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);padding:4px 12px;border-radius:999px;font-size:.85rem}
+  .layout{display:grid;grid-template-columns:250px 1fr;gap:28px;max-width:1250px;margin:0 auto;padding:28px 20px 80px}
+  nav{position:sticky;top:20px;align-self:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;max-height:calc(100vh - 40px);overflow:auto}
+  nav h3{margin:0 0 10px;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  nav a{display:block;padding:5px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:.92rem}
+  nav a:hover{background:var(--blue-l);color:var(--blue)}
+  main section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px 32px;margin-bottom:24px}
+  h2{margin-top:0;font-size:1.5rem;display:flex;align-items:center;gap:12px}
+  h2 .num{background:var(--blue);color:#fff;min-width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.95rem;flex-shrink:0;padding:0 6px}
+  h3{font-size:1.12rem;margin-top:24px}
+  .box{border-radius:12px;padding:13px 18px;margin:16px 0;border-left:5px solid}
+  .box strong:first-child{display:block;margin-bottom:3px}
+  .info{background:var(--blue-l);border-color:var(--blue)} .ok{background:var(--green-l);border-color:var(--green)}
+  .warn{background:var(--orange-l);border-color:var(--orange)} .bad{background:var(--red-l);border-color:var(--red)}
+  .task{background:var(--teal-l);border-color:var(--teal)}
+  pre{background:var(--code);color:#e2e8f0;padding:18px;border-radius:12px;overflow-x:auto;font-size:.86rem;line-height:1.5;position:relative;margin:14px 0}
+  pre .file{position:absolute;top:0;right:0;background:#334155;color:#cbd5e1;font-size:.75rem;padding:3px 10px;border-radius:0 12px 0 8px;font-family:"SF Mono",Menlo,monospace}
+  pre .copy{position:absolute;bottom:8px;right:8px;background:#334155;color:#e2e8f0;border:0;border-radius:6px;padding:3px 10px;font-size:.75rem;cursor:pointer;opacity:.75}
+  pre .copy:hover{opacity:1}
+  code{font-family:"SF Mono",Menlo,Consolas,monospace}
+  p code,li code,td code{background:#eef1f6;padding:1px 6px;border-radius:5px;font-size:.88em;color:#b42318}
+  .hk{color:#7dd3fc}.hv{color:#fde68a}.hc{color:#94a3b8;font-style:italic}.hd{color:#f0abfc}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.93rem}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:#f1f4f9}
+  figure{margin:20px 0;text-align:center} figure svg{max-width:100%;height:auto}
+  figcaption{color:var(--muted);font-size:.88rem;margin-top:6px}
+  details{border:1px solid var(--line);border-radius:10px;padding:10px 16px;margin:10px 0;background:#fafbfd}
+  summary{cursor:pointer;font-weight:600}
+  details.answer summary{color:var(--purple)}
+  .check{list-style:none;padding-left:0} .check li{padding:3px 0}
+  .check input{margin-right:8px;transform:scale(1.15)}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .card{border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card h4{margin:0 0 6px}
+  .tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.76rem;font-weight:700}
+  .t1{background:var(--green-l);color:var(--green)} .t2{background:var(--orange-l);color:var(--orange)} .t3{background:var(--red-l);color:var(--red)}
+  .progress{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:10px}
+  .progress div{height:100%;background:var(--green);width:0;transition:width .3s}
+  footer{text-align:center;color:var(--muted);font-size:.88rem;padding:20px}
+  @media(max-width:900px){.layout{grid-template-columns:1fr}nav{position:static;max-height:none}.grid3{grid-template-columns:1fr}main section{padding:20px 16px}}
+</style>
+</head>
+<body>
+<header style="background:linear-gradient(135deg,#7c2d12,#e8831a)">
+  <h1>📈 TP Argo CD · supervision Prometheus &amp; Grafana</h1>
+  <p>Déployer une application multi-services et sa stack de monitoring en GitOps, puis gérer des incidents en production</p>
+  <div class="badges"><span>⏱️ 4 à 5 h</span><span>📶 Intermédiaire / avancé</span><span>🖥️ CLI + console Argo CD</span><span>🔔 Alertes réelles</span></div>
+</header>
+
+<div class="layout">
+<nav>
+  <h3>Sommaire</h3>
+  <a href="#contexte">Contexte &amp; objectifs</a>
+  <a href="#archi">Architecture</a>
+  <a href="#p0">0. Préparer</a>
+  <a href="#p1">1. Comprendre le dépôt</a>
+  <a href="#p2">2. Déployer en CLI</a>
+  <a href="#p3">3. Explorer la console</a>
+  <a href="#p4">4. Prometheus</a>
+  <a href="#p5">5. Grafana</a>
+  <a href="#p6">6. Incidents</a>
+  <a href="#p7">7. Superviser Argo CD</a>
+  <a href="#p8">8. Défis bonus</a>
+  <a href="#depannage">Dépannage</a>
+  <a href="#nettoyage">Nettoyage</a>
+  <a href="#validation">Grille de validation</a>
+  <div class="progress"><div id="bar"></div></div>
+</nav>
+
+<main>
+
+<section id="contexte">
+  <h2><span class="num">🎯</span>Contexte et objectifs</h2>
+  <div class="box info"><strong>🏢 La situation</strong>L'entreprise lance <strong>« Boutique EFI »</strong>, une application web composée d'un <strong>frontend</strong>, d'un <strong>backend</strong> et d'un <strong>cache Redis</strong>. L'équipe SRE exige qu'aucune application n'aille en production sans <strong>supervision</strong> : métriques, tableaux de bord et alertes. Tout est déployé et modifié <strong>uniquement par Git</strong>, via Argo CD.</div>
+  <h3>À la fin du TP, tu sauras</h3>
+  <ul>
+    <li>structurer un déploiement avec le pattern <strong>App of Apps</strong> ;</li>
+    <li>déployer un chart Helm public avec des valeurs stockées dans <strong>ton</strong> Git (<strong>multi-source</strong>) ;</li>
+    <li>installer et configurer <strong>kube-prometheus-stack</strong> (Prometheus, Alertmanager, Grafana) en GitOps ;</li>
+    <li>brancher une application sur Prometheus avec un <strong>ServiceMonitor</strong> et écrire des <strong>PrometheusRule</strong> ;</li>
+    <li>livrer un <strong>dashboard Grafana « as code »</strong> ;</li>
+    <li>provoquer des incidents par Git, les voir dans Grafana et Alertmanager, puis les corriger par <code>git revert</code> ;</li>
+    <li>superviser <strong>Argo CD lui-même</strong>.</li>
+  </ul>
+  <h3>Prérequis</h3>
+  <ul>
+    <li>Argo CD installé, console accessible sur le port 30843 et CLI <code>argocd</code> connectée (voir le TP Helm + Argo CD, partie 5)</li>
+    <li>Un compte <strong>GitHub</strong> : Argo CD lira <strong>ton fork</strong> de ce dépôt</li>
+    <li>Contrôleur Ingress NGINX (classe <code>nginx</code>) et son port HTTP (<code>&lt;PORT_INGRESS&gt;</code>, ex. 30080)</li>
+    <li>Environ <strong>3 Go de RAM libres</strong> sur les workers (Prometheus et Grafana sont les plus gourmands)</li>
+  </ul>
+</section>
+
+<section id="archi">
+  <h2><span class="num">🗺️</span>Architecture</h2>
+  <figure>
+  <svg viewBox="0 0 900 470" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="12">
+    <defs><marker id="m" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker></defs>
+    <rect x="20" y="15" width="210" height="80" rx="12" fill="#f1f4f9" stroke="#334155"/>
+    <text x="125" y="38" text-anchor="middle" font-weight="700" font-size="13">GitHub : ton fork</text>
+    <text x="125" y="58" text-anchor="middle">apps · values · ops</text>
+    <text x="125" y="76" text-anchor="middle" fill="#5b6578">+ dépôts Helm publics</text>
+    <rect x="300" y="15" width="300" height="80" rx="12" fill="#fdf0e1" stroke="#e8831a" stroke-width="2"/>
+    <text x="450" y="38" text-anchor="middle" font-weight="700" fill="#e8831a" font-size="13">Argo CD · boutique-root (App of Apps)</text>
+    <text x="450" y="58" text-anchor="middle">monitoring (vague 0) · boutique-backend · boutique-frontend (1)</text>
+    <text x="450" y="76" text-anchor="middle">boutique-ops (2)</text>
+    <path d="M295 55 L235 55" stroke="#e8831a" stroke-width="2" marker-end="url(#m)"/>
+    <rect x="670" y="15" width="210" height="80" rx="12" fill="#efe9fb" stroke="#7a4fd6"/>
+    <text x="775" y="40" text-anchor="middle" font-weight="700" font-size="13">Toi</text>
+    <text x="775" y="60" text-anchor="middle">argocd CLI · console :30843</text>
+    <text x="775" y="78" text-anchor="middle">Grafana · Prometheus · Alertmanager</text>
+    <rect x="10" y="120" width="880" height="340" rx="16" fill="#fafbfd" stroke="#94a3b8" stroke-dasharray="7 5"/>
+    <text x="25" y="140" fill="#5b6578">Cluster Kubernetes</text>
+    <path d="M400 95 L230 160" stroke="#e8831a" stroke-width="2" marker-end="url(#m)"/>
+    <path d="M500 95 L660 160" stroke="#e8831a" stroke-width="2" marker-end="url(#m)"/>
+    <!-- boutique -->
+    <rect x="30" y="165" width="400" height="280" rx="12" fill="#fff" stroke="#326ce5" stroke-width="2"/>
+    <text x="230" y="187" text-anchor="middle" font-weight="700" fill="#326ce5" font-size="13">ns boutique</text>
+    <rect x="50" y="205" width="110" height="50" rx="10" fill="#e8effd" stroke="#326ce5"/><text x="105" y="227" text-anchor="middle" font-weight="700">frontend ×2</text><text x="105" y="244" text-anchor="middle">podinfo</text>
+    <rect x="190" y="205" width="110" height="50" rx="10" fill="#e8effd" stroke="#326ce5"/><text x="245" y="227" text-anchor="middle" font-weight="700">backend ×2</text><text x="245" y="244" text-anchor="middle">podinfo</text>
+    <rect x="320" y="205" width="90" height="50" rx="10" fill="#fbe7e7" stroke="#d64545"/><text x="365" y="235" text-anchor="middle" font-weight="700">Redis</text>
+    <path d="M160 230 L185 230" stroke="#334155" stroke-width="1.5" marker-end="url(#m)"/>
+    <path d="M300 230 L315 230" stroke="#334155" stroke-width="1.5" marker-end="url(#m)"/>
+    <rect x="50" y="280" width="140" height="45" rx="10" fill="#f1f4f9" stroke="#334155"/><text x="120" y="300" text-anchor="middle" font-weight="700">load-generator</text><text x="120" y="316" text-anchor="middle">clients simulés</text>
+    <path d="M105 280 L105 260" stroke="#334155" stroke-width="1.5" marker-end="url(#m)"/>
+    <rect x="215" y="280" width="195" height="45" rx="10" fill="#fdf0e1" stroke="#e8831a"/><text x="312" y="300" text-anchor="middle" font-weight="700">ServiceMonitor ×2</text><text x="312" y="316" text-anchor="middle">PrometheusRule</text>
+    <rect x="50" y="345" width="360" height="40" rx="10" fill="#efe9fb" stroke="#7a4fd6"/><text x="230" y="370" text-anchor="middle">Ingress boutique.tp.local</text>
+    <text x="230" y="420" text-anchor="middle" fill="#5b6578">/metrics exposé sur le port 9797 de chaque Pod</text>
+    <!-- monitoring -->
+    <rect x="460" y="165" width="410" height="280" rx="12" fill="#fff" stroke="#e8831a" stroke-width="2"/>
+    <text x="665" y="187" text-anchor="middle" font-weight="700" fill="#e8831a" font-size="13">ns monitoring</text>
+    <rect x="480" y="205" width="170" height="55" rx="10" fill="#fdf0e1" stroke="#e8831a"/><text x="565" y="228" text-anchor="middle" font-weight="700">Prometheus</text><text x="565" y="246" text-anchor="middle">scrape · règles</text>
+    <rect x="680" y="205" width="170" height="55" rx="10" fill="#fbe7e7" stroke="#d64545"/><text x="765" y="228" text-anchor="middle" font-weight="700">Alertmanager</text><text x="765" y="246" text-anchor="middle">alertes</text>
+    <path d="M650 232 L675 232" stroke="#334155" stroke-width="1.5" marker-end="url(#m)"/>
+    <rect x="480" y="280" width="170" height="55" rx="10" fill="#e4f6ed" stroke="#1f9d63"/><text x="565" y="303" text-anchor="middle" font-weight="700">Grafana</text><text x="565" y="321" text-anchor="middle">dashboards (sidecar)</text>
+    <path d="M565 280 L565 265" stroke="#334155" stroke-width="1.5" marker-end="url(#m)"/>
+    <rect x="680" y="280" width="170" height="55" rx="10" fill="#f1f4f9" stroke="#334155"/><text x="765" y="303" text-anchor="middle" font-weight="700">kube-state-metrics</text><text x="765" y="321" text-anchor="middle">+ node-exporter</text>
+    <rect x="480" y="345" width="370" height="40" rx="10" fill="#efe9fb" stroke="#7a4fd6"/><text x="665" y="370" text-anchor="middle">Ingress grafana · prometheus · alertmanager .tp.local</text>
+    <path d="M480 232 Q440 260 415 290" stroke="#e8831a" stroke-width="2" stroke-dasharray="6 4" fill="none" marker-end="url(#m)"/>
+    <text x="440" y="250" fill="#e8831a" font-size="11">scrape</text>
+    <text x="665" y="420" text-anchor="middle" fill="#5b6578">+ ServiceMonitor sur argocd-metrics (ns argocd)</text>
+  </svg>
+  <figcaption>Une Application racine crée 4 Applications : la stack de monitoring, le backend, le frontend et les objets d'exploitation.</figcaption>
+  </figure>
+<pre><code>tp-argocd-g35/
+├── root-app.yaml                     ← App of Apps (le seul fichier appliqué à la main)
+├── apps/                             ← une Application Argo CD par composant
+│   ├── monitoring.yaml               ← kube-prometheus-stack (dépôt Helm) + valeurs de Git
+│   ├── boutique-backend.yaml         ← chart podinfo + values/backend.yaml
+│   ├── boutique-frontend.yaml        ← chart podinfo + values/frontend.yaml
+│   └── boutique-ops.yaml             ← dossier ops/ (manifests YAML)
+├── values/
+│   ├── kube-prometheus-stack.yaml
+│   ├── backend.yaml
+│   └── frontend.yaml
+└── ops/
+    ├── load-generator.yaml           ← trafic simulé, pilote les incidents
+    ├── prometheusrule-boutique.yaml  ← indicateurs (SLI) + alertes métier
+    ├── servicemonitor-argocd.yaml    ← Prometheus scrape Argo CD
+    ├── prometheusrule-argocd.yaml    ← alertes sur les Applications
+    └── dashboard-boutique.yaml       ← dashboard Grafana (ConfigMap)</code></pre>
+</section>
+
+<section id="p0">
+  <h2><span class="num">0</span>Préparer</h2>
+  <h3>0.1 Forker et cloner le dépôt</h3>
+  <p>Sur GitHub, ouvre <code>https://github.com/houcemdevops007/tp-argocd-g35</code> et clique sur <strong>Fork</strong>. Garde le fork <strong>public</strong> : Argo CD le lira sans identifiants.</p>
+<pre class="sh"><code>git clone https://github.com/TON_COMPTE/tp-argocd-g35.git
+cd tp-argocd-g35
+ls</code></pre>
+
+  <h3>0.2 Pointer les Applications vers ton fork</h3>
+<pre class="sh"><code>grep -rl TON_COMPTE apps root-app.yaml | xargs sed -i 's/TON_COMPTE/ton-vrai-compte/g'
+grep -rn "github.com" apps root-app.yaml           # vérifier les URL
+git add -A &amp;&amp; git commit -m "dépôt pointé sur mon fork" &amp;&amp; git push</code></pre>
+
+  <h3>0.3 Créer le Secret admin de Grafana (hors de Git)</h3>
+<pre class="sh"><code>kubectl create namespace monitoring
+kubectl -n monitoring create secret generic grafana-admin \
+  --from-literal=admin-user=admin \
+  --from-literal=admin-password="$(openssl rand -base64 18)"
+
+# Noter le mot de passe pour plus tard
+kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d; echo</code></pre>
+
+  <h3>0.4 Fichier hosts de ton poste</h3>
+<pre class="sh"><code>echo "&lt;IP_NOEUD&gt;  boutique.tp.local grafana.tp.local prometheus.tp.local alertmanager.tp.local" | sudo tee -a /etc/hosts</code></pre>
+</section>
+
+<section id="p1">
+  <h2><span class="num">1</span>Comprendre le dépôt</h2>
+  <h3>1.1 Le pattern App of Apps</h3>
+  <p>Au lieu de créer 4 Applications à la main, on en crée <strong>une seule</strong> (<code>boutique-root</code>), qui pointe vers le dossier <code>apps/</code>. Ce dossier contient lui-même des objets <code>Application</code>. Ajouter un composant revient à pousser un fichier dans <code>apps/</code>.</p>
+  <pre class="yaml"><span class="file">root-app.yaml</span><code># Application RACINE (&quot;App of Apps&quot;) : elle déploie les Applications du dossier apps/
+# ⚠️ Remplacer TON_COMPTE par ton compte GitHub dans TOUS les fichiers du dépôt
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: boutique-root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/TON_COMPTE/tp-argocd-g35.git
+    targetRevision: main
+    path: apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd                    # les Applications enfants sont créées dans argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true</code></pre>
+
+  <h3>1.2 Multi-source : chart public + valeurs privées</h3>
+  <p>Le chart <code>kube-prometheus-stack</code> vient du dépôt Helm de la communauté Prometheus. Nos valeurs restent dans <strong>notre</strong> Git. La deuxième source est déclarée avec <code>ref: values</code>, puis appelée avec <code>$values/…</code>.</p>
+  <pre class="yaml"><span class="file">apps/monitoring.yaml</span><code># Stack de supervision : Prometheus Operator + Prometheus + Alertmanager + Grafana
+# + kube-state-metrics + node-exporter (chart officiel prometheus-community)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: &quot;0&quot;
+spec:
+  project: default
+  sources:                                    # multi-source : le chart vient d&#x27;un dépôt Helm…
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 94.2.2                  # version épinglée (bonne pratique)
+      helm:
+        releaseName: monitoring
+        valueFiles:
+          - $values/values/kube-prometheus-stack.yaml
+    - repoURL: https://github.com/TON_COMPTE/tp-argocd-g35.git   # …et les valeurs de NOTRE dépôt Git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true                  # CRD trop volumineuses pour un apply classique
+    retry:
+      limit: 5
+      backoff:
+        duration: 20s
+        factor: 2
+        maxDuration: 5m</code></pre>
+  <pre class="yaml"><span class="file">values/kube-prometheus-stack.yaml</span><code># Valeurs de kube-prometheus-stack pour le lab (cluster kubeadm sur Proxmox)
+
+# Les composants du control plane kubeadm écoutent sur 127.0.0.1 : non scrapables
+# par défaut =&gt; on les désactive pour éviter de fausses alertes TargetDown
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+prometheus:
+  prometheusSpec:
+    retention: 2d
+    # Prendre en compte TOUS les ServiceMonitor / PodMonitor / PrometheusRule du cluster,
+    # pas seulement ceux qui portent le label &quot;release: monitoring&quot;
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        memory: 1536Mi
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hosts:
+      - prometheus.tp.local
+    paths:
+      - /
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hosts:
+      - alertmanager.tp.local
+    paths:
+      - /
+
+grafana:
+  defaultDashboardsTimezone: Europe/Paris
+  admin:
+    existingSecret: grafana-admin          # créé à la main : pas de mot de passe dans Git
+    userKey: admin-user
+    passwordKey: admin-password
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hosts:
+      - grafana.tp.local
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard             # toute ConfigMap avec ce label devient un dashboard
+      searchNamespace: ALL</code></pre>
+  <details class="answer"><summary>❓ Pourquoi <code>serviceMonitorSelectorNilUsesHelmValues: false</code> ?</summary>
+  <p>Par défaut, le Prometheus de ce chart ne lit que les ServiceMonitor portant le label <code>release: monitoring</code>. Avec <code>false</code>, il les lit <strong>tous</strong>, dans tous les namespaces. C'est indispensable ici, car nos ServiceMonitor viennent d'autres Applications (podinfo, Argo CD). Même principe pour les règles (<code>ruleSelector…</code>).</p></details>
+  <details class="answer"><summary>❓ Pourquoi <code>ServerSideApply=true</code> ?</summary>
+  <p>Les CRD du Prometheus Operator (Prometheus, Alertmanager…) dépassent la taille maximale de l'annotation qu'utilise un <code>kubectl apply</code> classique. Sans cette option, la synchronisation échoue avec <em>metadata.annotations: Too long</em>.</p></details>
+
+  <h3>1.3 L'application Boutique</h3>
+  <pre class="yaml"><span class="file">apps/boutique-backend.yaml</span><code># Service backend de la Boutique (chart podinfo, valeurs dans values/backend.yaml)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: boutique-backend
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: &quot;1&quot;
+spec:
+  project: default
+  sources:
+    - repoURL: https://stefanprodan.github.io/podinfo
+      chart: podinfo
+      targetRevision: 6.15.0
+      helm:
+        releaseName: boutique-backend
+        valueFiles:
+          - $values/values/backend.yaml
+    - repoURL: https://github.com/TON_COMPTE/tp-argocd-g35.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: boutique
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - SkipDryRunOnMissingResource=true     # ServiceMonitor : CRD installée par l&#x27;app &quot;monitoring&quot;
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m</code></pre>
+  <pre class="yaml"><span class="file">values/backend.yaml</span><code># Service backend de la Boutique : API + cache Redis
+fullnameOverride: backend          # Service &quot;backend&quot;, Deployment &quot;backend&quot;
+replicaCount: 2
+
+ui:
+  message: &quot;Boutique EFI - service backend&quot;
+
+redis:
+  enabled: true                    # cache Redis déployé avec le backend
+
+serviceMonitor:
+  enabled: true                    # Prometheus scrape /metrics (port 9797)
+  interval: 15s
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi</code></pre>
+  <pre class="yaml"><span class="file">values/frontend.yaml</span><code># Service frontend de la Boutique : exposé aux utilisateurs, appelle le backend
+fullnameOverride: frontend
+replicaCount: 2
+
+backend: http://backend:9898/echo  # les POST /echo sont relayés au backend
+
+ui:
+  color: &quot;#326ce5&quot;
+  message: &quot;Boutique EFI - bienvenue !&quot;
+
+serviceMonitor:
+  enabled: true
+  interval: 15s
+
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: boutique.tp.local
+      paths:
+        - path: /
+          pathType: Prefix
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi</code></pre>
+  <details class="answer"><summary>❓ À quoi sert <code>SkipDryRunOnMissingResource=true</code> ?</summary>
+  <p>Le chart podinfo crée un <code>ServiceMonitor</code>, une ressource dont la CRD est installée par l'application <code>monitoring</code>. Si la Boutique est synchronisée avant que la CRD existe, la vérification préalable (dry-run) échoue. Cette option saute cette vérification pour les types inconnus, et <code>retry</code> relance la synchronisation jusqu'à ce que la CRD soit là.</p></details>
+  <details class="answer"><summary>❓ Les vagues (<code>sync-wave</code>) sur les Applications suffisent-elles à garantir l'ordre ?</summary>
+  <p>Elles fixent l'ordre de <strong>création</strong> des Applications par <code>boutique-root</code>. Mais par défaut, Argo CD n'attend pas qu'une Application enfant soit Healthy avant de passer à la vague suivante (il faudrait une configuration de santé dans <code>argocd-cm</code>). D'où la combinaison vagues + <code>retry</code> + <code>SkipDryRunOnMissingResource</code>.</p></details>
+
+  <h3>1.4 Les objets d'exploitation</h3>
+  <pre class="yaml"><span class="file">ops/load-generator.yaml</span><code># Générateur de trafic : simule des clients de la Boutique
+# Les scénarios d&#x27;incident se pilotent EN MODIFIANT CE FICHIER DANS GIT
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: load-generator
+  namespace: boutique
+  labels:
+    app: load-generator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: load-generator
+  template:
+    metadata:
+      labels:
+        app: load-generator
+    spec:
+      containers:
+        - name: client
+          image: curlimages/curl:8.11.1
+          env:
+            - name: TARGET
+              value: http://frontend:9898
+            - name: ERROR_PERCENT          # % de boucles qui appellent /status/500 (0 = aucun)
+              value: &quot;0&quot;
+            - name: DELAY_SECONDS          # si &gt; 0 : appelle /delay/N à chaque boucle (lenteur)
+              value: &quot;0&quot;
+          command:
+            - sh
+            - -c
+            - |
+              i=0
+              while true; do
+                i=$((i+1))
+                curl -s -o /dev/null &quot;$TARGET/&quot;
+                curl -s -o /dev/null -X POST -d &quot;commande-$i&quot; &quot;$TARGET/echo&quot;
+                if [ &quot;$ERROR_PERCENT&quot; -gt 0 ] &amp;&amp; [ $((i % 100)) -lt &quot;$ERROR_PERCENT&quot; ]; then
+                  curl -s -o /dev/null &quot;$TARGET/status/500&quot;
+                fi
+                if [ &quot;$DELAY_SECONDS&quot; -gt 0 ]; then
+                  curl -s -o /dev/null &quot;$TARGET/delay/$DELAY_SECONDS&quot;
+                fi
+                sleep 0.2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 32Mi</code></pre>
+  <pre class="yaml"><span class="file">ops/prometheusrule-boutique.yaml</span><code># Règles d&#x27;alerte métier de la Boutique (lues par Prometheus Operator)
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: boutique-alertes
+  namespace: boutique
+spec:
+  groups:
+    - name: boutique.sli
+      rules:
+        # Règles d&#x27;enregistrement : précalculent les indicateurs (utilisés par Grafana et les alertes)
+        - record: boutique:http_requests:rate2m
+          expr: sum by (service) (rate(http_requests_total{namespace=&quot;boutique&quot;}[2m]))
+        - record: boutique:http_errors:ratio2m
+          expr: |
+            sum(rate(http_requests_total{namespace=&quot;boutique&quot;, status=~&quot;5..&quot;}[2m]))
+            /
+            sum(rate(http_requests_total{namespace=&quot;boutique&quot;}[2m]))
+        - record: boutique:http_latency:p95_5m
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le, service) (rate(http_request_duration_seconds_bucket{namespace=&quot;boutique&quot;}[5m])))
+    - name: boutique.alertes
+      rules:
+        - alert: BoutiqueTauxErreursEleve
+          expr: boutique:http_errors:ratio2m &gt; 0.05
+          for: 2m
+          labels:
+            severity: critical
+            team: boutique
+          annotations:
+            summary: &quot;Plus de 5 % de réponses 5xx sur la Boutique&quot;
+            description: &quot;Taux d&#x27;erreurs actuel : {{ $value | humanizePercentage }}.&quot;
+        - alert: BoutiqueLatenceElevee
+          expr: max(boutique:http_latency:p95_5m) &gt; 0.5
+          for: 2m
+          labels:
+            severity: warning
+            team: boutique
+          annotations:
+            summary: &quot;Latence p95 supérieure à 500 ms&quot;
+            description: &quot;p95 actuel : {{ $value | humanizeDuration }}.&quot;
+        - alert: BoutiqueBackendIndisponible
+          expr: kube_deployment_status_replicas_available{namespace=&quot;boutique&quot;, deployment=&quot;backend&quot;} &lt; 1
+          for: 1m
+          labels:
+            severity: critical
+            team: boutique
+          annotations:
+            summary: &quot;Aucun Pod backend disponible&quot;
+            description: &quot;Le Deployment backend n&#x27;a plus de réplica disponible.&quot;</code></pre>
+  <details class="answer"><summary>❓ Pourquoi des règles <code>record</code> en plus des alertes ?</summary>
+  <p>Elles précalculent les indicateurs (débit, taux d'erreurs, p95) toutes les 30 s environ. Les alertes et Grafana lisent ces séries déjà calculées : requêtes plus rapides, formules écrites une seule fois et identiques partout. Ce sont les <strong>SLI</strong> (indicateurs de niveau de service) de la Boutique.</p></details>
+</section>
+
+<section id="p2">
+  <h2><span class="num">2</span>Déployer en CLI</h2>
+  <p>Un seul objet à créer : l'Application racine. Tu peux l'appliquer avec <code>kubectl apply -f root-app.yaml</code>, mais ici on la crée avec la CLI pour s'entraîner :</p>
+<pre class="sh"><code>argocd login &lt;IP_NOEUD&gt;:30843 --username admin --insecure
+
+argocd app create boutique-root \
+  --repo https://github.com/TON_COMPTE/tp-argocd-g35.git \
+  --revision main \
+  --path apps \
+  --dest-server https://kubernetes.default.svc \
+  --dest-namespace argocd \
+  --sync-policy automated --auto-prune --self-heal
+
+argocd app list                                  # boutique-root, puis les 4 enfants apparaissent
+argocd app get boutique-root                          # les 4 Applications sont ses ressources
+argocd app wait monitoring --health --timeout 600
+argocd app wait boutique-backend boutique-frontend boutique-ops --health --timeout 300</code></pre>
+  <div class="box info"><strong>💡 Suivre en direct</strong>Dans un autre terminal : <code>watch -n 3 argocd app list</code>, et <code>kubectl get pods -n monitoring -w</code>. La stack de monitoring met 2 à 5 minutes à être prête.</div>
+<pre class="sh"><code>argocd app get monitoring | head -20             # Sync Status / Health Status
+argocd app resources monitoring | wc -l          # nombre d'objets gérés : plus de 100
+argocd app manifests boutique-frontend | grep -A3 "kind: ServiceMonitor"
+argocd app history boutique-ops
+curl -s http://boutique.tp.local:&lt;PORT_INGRESS&gt; | head</code></pre>
+  <details class="answer"><summary>❓ Quelle différence entre <code>argocd app create … --sync-policy automated</code> et le fichier <code>root-app.yaml</code> ?</summary>
+  <p>Le résultat est le même objet <code>Application</code>. Mais celle créée en CLI n'est décrite nulle part dans Git : si le cluster Argo CD est reconstruit, elle est perdue. En entreprise, on versionne aussi l'Application racine, et on l'applique une seule fois (ou on la fait gérer par une autre instance Argo CD).</p></details>
+</section>
+
+<section id="p3">
+  <h2><span class="num">3</span>Explorer la console Argo CD</h2>
+  <ol>
+    <li>Ouvre <strong>https://&lt;IP_NOEUD&gt;:30843</strong>. Dans la liste, filtre avec la barre de gauche : <strong>Sync status</strong>, <strong>Health status</strong>, <strong>Namespaces</strong>.</li>
+    <li>Ouvre <code>boutique-root</code> : l'arbre contient 4 nœuds <em>Application</em>. Clique sur l'un d'eux, puis sur l'icône ↗ pour ouvrir l'application enfant.</li>
+    <li>Ouvre <code>monitoring</code> :
+      <ul>
+        <li>bouton <strong>DETAILS</strong> → onglet <strong>SOURCES</strong> (les deux sources) et <strong>PARAMETERS</strong> (valeurs Helm appliquées) ;</li>
+        <li>en haut à droite, passe en vue <strong>Network</strong> (Ingress → Service → Pods) puis en vue <strong>List</strong> ;</li>
+        <li>filtre les ressources par <strong>Kind</strong> = <code>ServiceMonitor</code>.</li>
+      </ul>
+    </li>
+    <li>Ouvre <code>boutique-frontend</code>, clique sur un Pod → <strong>LOGS</strong> (requêtes reçues), puis <strong>EVENTS</strong>.</li>
+    <li>Ouvre <code>boutique-ops</code> → <strong>HISTORY AND ROLLBACK</strong> : chaque synchronisation y figure avec son commit Git.</li>
+  </ol>
+  <div class="box task"><strong>🧪 À toi de jouer</strong>Dans la console, trouve combien de Pods tournent dans le namespace <code>monitoring</code> et quel composant crée le Pod <code>prometheus-monitoring-kube-prometheus-prometheus-0</code> (indice : un StatefulSet créé par un opérateur à partir d'une ressource <code>Prometheus</code>).</div>
+  <details class="answer"><summary>❓ Pourquoi le StatefulSet de Prometheus n'est-il pas dans le chart ?</summary>
+  <p>Le chart crée une ressource personnalisée <code>Prometheus</code> (CRD). C'est le <strong>Prometheus Operator</strong> qui la lit et crée le StatefulSet, la configuration de scrape, etc. Argo CD montre le StatefulSet comme enfant de la ressource <code>Prometheus</code> : c'est le pattern <strong>opérateur</strong>.</p></details>
+</section>
+
+<section id="p4">
+  <h2><span class="num">4</span>Prometheus</h2>
+  <p>Ouvre <strong>http://prometheus.tp.local:&lt;PORT_INGRESS&gt;</strong>.</p>
+  <h3>4.1 Vérifier les cibles</h3>
+  <p>Menu <strong>Status → Target health</strong> : cherche <code>serviceMonitor/boutique/frontend</code>, <code>serviceMonitor/boutique/backend</code> et <code>serviceMonitor/argocd/argocd-metrics</code>. Toutes doivent être <strong>UP</strong>.</p>
+  <h3>4.2 Requêtes PromQL</h3>
+  <p>Dans l'onglet <strong>Query</strong>, essaie (vue <em>Graph</em>) :</p>
+<pre class="sh"><code># Débit de requêtes par service
+sum by (service) (rate(http_requests_total{namespace="boutique"}[2m]))
+
+# Répartition par code HTTP
+sum by (status) (rate(http_requests_total{namespace="boutique"}[2m]))
+
+# Latence p95 du frontend
+histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{service="frontend"}[5m])))
+
+# Les indicateurs précalculés par nos règles
+boutique:http_errors:ratio2m
+boutique:http_latency:p95_5m
+
+# Réplicas disponibles (kube-state-metrics)
+kube_deployment_status_replicas_available{namespace="boutique"}</code></pre>
+  <p>Menu <strong>Alerts</strong> : les groupes <code>boutique.alertes</code> et <code>argocd</code> doivent apparaître, toutes les alertes en état <strong>Inactive</strong>.</p>
+  <details class="answer"><summary>❓ Pourquoi <code>rate()</code> et pas directement <code>http_requests_total</code> ?</summary>
+  <p><code>http_requests_total</code> est un <strong>compteur</strong> : il ne fait qu'augmenter depuis le démarrage du Pod. Sa valeur brute n'a pas de sens. <code>rate(…[2m])</code> calcule la vitesse d'augmentation par seconde sur 2 minutes, et gère les remises à zéro quand un Pod redémarre.</p></details>
+</section>
+
+<section id="p5">
+  <h2><span class="num">5</span>Grafana</h2>
+  <ol>
+    <li>Ouvre <strong>http://grafana.tp.local:&lt;PORT_INGRESS&gt;</strong> et connecte-toi avec <code>admin</code> et le mot de passe de l'étape 0.3.</li>
+    <li><strong>Dashboards</strong> : le chart a déjà importé une vingtaine de dashboards Kubernetes. Ouvre <em>Kubernetes / Compute Resources / Namespace (Pods)</em> et choisis le namespace <code>boutique</code>.</li>
+    <li>Ouvre le dashboard <strong>« Boutique EFI - SLI »</strong> : il a été créé automatiquement à partir de la ConfigMap <code>dashboard-boutique</code>.</li>
+  </ol>
+  <pre class="yaml"><span class="file">ops/dashboard-boutique.yaml</span><code># Tableau de bord Grafana « as code » : la ConfigMap porte le label grafana_dashboard,
+# le sidecar de Grafana la détecte et importe le JSON automatiquement
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-boutique
+  namespace: monitoring
+  labels:
+    grafana_dashboard: &quot;1&quot;
+data:
+  boutique-sli.json: |
+    {
+      &quot;title&quot;: &quot;Boutique EFI - SLI&quot;,
+      &quot;uid&quot;: &quot;boutique-sli&quot;,
+      &quot;schemaVersion&quot;: 39,
+      &quot;version&quot;: 1,
+      &quot;editable&quot;: true,
+      &quot;time&quot;: {
+        &quot;from&quot;: &quot;now-30m&quot;,
+        &quot;to&quot;: &quot;now&quot;
+      },
+      &quot;refresh&quot;: &quot;10s&quot;,
+      &quot;tags&quot;: [
+        &quot;boutique&quot;,
+        &quot;argocd&quot;
+      ],
+      &quot;templating&quot;: {
+        &quot;list&quot;: [
+          {
+            &quot;name&quot;: &quot;datasource&quot;,
+            &quot;type&quot;: &quot;datasource&quot;,
+            &quot;query&quot;: &quot;prometheus&quot;,
+            &quot;label&quot;: &quot;Source&quot;
+          }
+        ]
+      },
+      &quot;panels&quot;: [
+        {
+          &quot;id&quot;: 1,
+          &quot;type&quot;: &quot;stat&quot;,
+          &quot;title&quot;: &quot;Requêtes / s&quot;,
+          &quot;datasource&quot;: {
+            &quot;type&quot;: &quot;prometheus&quot;,
+            &quot;uid&quot;: &quot;${datasource}&quot;
+          },
+          &quot;gridPos&quot;: {
+            &quot;x&quot;: 0,
+            &quot;y&quot;: 0,
+            &quot;w&quot;: 6,
+            &quot;h&quot;: 5
+          },
+          &quot;fieldConfig&quot;: {
+            &quot;defaults&quot;: {
+              &quot;unit&quot;: &quot;reqps&quot;,
+              &quot;thresholds&quot;: {
+                &quot;mode&quot;: &quot;absolute&quot;,
+                &quot;steps&quot;: [
+                  {
+                    &quot;color&quot;: &quot;green&quot;,
+                    &quot;value&quot;: null
+                  }
+                ]
+              }
+            },
+            &quot;overrides&quot;: []
+          },
+          &quot;options&quot;: {
+            &quot;colorMode&quot;: &quot;background&quot;,
+            &quot;reduceOptions&quot;: {
+              &quot;calcs&quot;: [
+                &quot;lastNotNull&quot;
+              ]
+            }
+          },
+          &quot;targets&quot;: [
+            {
+              &quot;refId&quot;: &quot;A&quot;,
+              &quot;expr&quot;: &quot;sum(boutique:http_requests:rate2m)&quot;,
+              &quot;datasource&quot;: {
+                &quot;type&quot;: &quot;prometheus&quot;,
+                &quot;uid&quot;: &quot;${datasource}&quot;
+              }
+            }
+          ]
+        },
+        {
+          &quot;id&quot;: 2,
+          &quot;type&quot;: &quot;stat&quot;,
+          &quot;title&quot;: &quot;Taux d&#x27;erreurs 5xx&quot;,
+          &quot;datasource&quot;: {
+            &quot;type&quot;: &quot;prometheus&quot;,
+            &quot;uid&quot;: &quot;${datasource}&quot;
+          },
+          &quot;gridPos&quot;: {
+            &quot;x&quot;: 6,
+            &quot;y&quot;: 0,
+            &quot;w&quot;: 6,
+            &quot;h&quot;: 5
+          },
+          &quot;fieldConfig&quot;: {
+            &quot;defaults&quot;: {
+              &quot;unit&quot;: &quot;percentunit&quot;,
+              &quot;thresholds&quot;: {
+                &quot;mode&quot;: &quot;absolute&quot;,
+                &quot;steps&quot;: [
+                  {
+                    &quot;color&quot;: &quot;green&quot;,
+                    &quot;value&quot;: null
+                  },
+                  {
+                    &quot;color&quot;: &quot;orange&quot;,
+                    &quot;value&quot;: 0.02
+                  },
+                  {
+                    &quot;color&quot;: &quot;red&quot;,
+                    &quot;value&quot;: 0.05
+                  }
+                ]
+              }
+            },
+            &quot;overrides&quot;: []
+          },
+          &quot;options&quot;: {
+            &quot;colorMode&quot;: &quot;background&quot;,
+            &quot;reduceOptions&quot;: {
+              &quot;calcs&quot;: [
+                &quot;lastNotNull&quot;
+              ]
+            }
+          },
+          &quot;targets&quot;: [
+            {
+              &quot;refId&quot;: &quot;A&quot;,
+              &quot;expr&quot;: &quot;boutique:http_errors:ratio2m&quot;,
+              &quot;datasource&quot;: {
+                &quot;type&quot;: &quot;prometheus&quot;,
+                &quot;uid&quot;: &quot;${datasource}&quot;
+              }
+            }
+          ]
+        },
+        {
+          &quot;id&quot;: 3,
+          &quot;type&quot;: &quot;stat&quot;,
+          &quot;title&quot;: &quot;Latence p95&quot;,
+          &quot;datasource&quot;: {
+            &quot;type&quot;: &quot;prometheus&quot;,
+            &quot;uid&quot;: &quot;${datasource}&quot;
+          },
+          &quot;gridPos&quot;: {
+            &quot;x&quot;: 12,
+            &quot;y&quot;: 0,
+            &quot;w&quot;: 6,
+            &quot;h&quot;: 5
+          },
+          &quot;fieldConfig&quot;: {
+            &quot;defaults&quot;: {
+              &quot;unit&quot;: &quot;s&quot;,
+              &quot;thresholds&quot;: {
+                &quot;mode&quot;: &quot;absolute&quot;,
+                &quot;steps&quot;: [
+                  {
+                    &quot;color&quot;: &quot;green&quot;,
+                    &quot;value&quot;: null
+                  },
+                  {
+                    &quot;color&quot;: &quot;orange&quot;,
+                    &quot;value&quot;: 0.3
+                  },
+                  {
+                    &quot;color&quot;: &quot;red&quot;,
+                    &quot;value&quot;: 0.5
+                  }
+                ]
+              }
+            },
+            &quot;overrides&quot;: []
+          },
+          &quot;options&quot;: {
+            &quot;colorMode&quot;: &quot;background&quot;,
+            &quot;reduceOptions&quot;: {
+              &quot;calcs&quot;: [
+                &quot;lastNotNull&quot;
+              ]
+            }
+          },
+          &quot;targets&quot;: [
+            {
+              &quot;refId&quot;: &quot;A&quot;,
+              &quot;expr&quot;: &quot;max(boutique:http_latency:p95_5m)&quot;,
+              &quot;datasource&quot;: {
+                &quot;type&quot;: &quot;prometheus&quot;,
+                &quot;uid&quot;: &quot;${datasource}&quot;
+              }
+            }
+          ]
+        },
+        {
+          &quot;id&quot;: 4,
+          &quot;type&quot;: &quot;stat&quot;,
+          &quot;title&quot;: &quot;Pods backend disponibles&quot;,
+          &quot;datasource&quot;: {
+            &quot;type&quot;: &quot;prometheus&quot;,
+            &quot;uid&quot;: &quot;${datasource}&quot;
+          },
+          &quot;gridPos&quot;: {
+            &quot;x&quot;: 18,
+            &quot;y&quot;: 0,
+            &quot;w&quot;: 6,
+            &quot;h&quot;: 5
+          },
+          &quot;fieldConfig&quot;: {
+            &quot;defaults&quot;: {
+              &quot;unit&quot;: &quot;none&quot;,
+              &quot;thresholds&quot;: {
+                &quot;mode&quot;: &quot;absolute&quot;,
+                &quot;steps&quot;: [
+                  {
+                    &quot;color&quot;: &quot;red&quot;,
+                    &quot;value&quot;: null
+                  },
+                  {
+                    &quot;color&quot;: &quot;green&quot;,
+                    &quot;value&quot;: 1
+                  }
+                ]
+              }
+            },
+            &quot;overrides&quot;: []
+          },
+          &quot;options&quot;: {
+            &quot;colorMode&quot;: &quot;background&quot;,
+            &quot;reduceOptions&quot;: {
+              &quot;calcs&quot;: [
+                &quot;lastNotNull&quot;
+              ]
+            }
+          },
+          &quot;targets&quot;: [
+            {
+              &quot;refId&quot;: &quot;A&quot;,
+              &quot;expr&quot;: &quot;kube_deployment_status_replicas_available{namespace=\&quot;boutique\&quot;,deployment=\&quot;backend\&quot;}&quot;,
+              &quot;datasource&quot;: {
+                &quot;type&quot;: &quot;prometheus&quot;,
+                &quot;uid&quot;: &quot;${datasource}&quot;
+              }
+            }
+          ]
+        },
+        {
+          &quot;id&quot;: 5,
+          &quot;type&quot;: &quot;timeseries&quot;,
+          &quot;title&quot;: &quot;Trafic par code HTTP&quot;,
+          &quot;datasource&quot;: {
+            &quot;type&quot;: &quot;prometheus&quot;,
+            &quot;uid&quot;: &quot;${datasource}&quot;
+          },
+          &quot;gridPos&quot;: {
+            &quot;x&quot;: 0,
+            &quot;y&quot;: 5,
+            &quot;w&quot;: 12,
+            &quot;h&quot;: 8
+          },
+          &quot;fieldConfig&quot;: {
+            &quot;defaults&quot;: {
+              &quot;unit&quot;: &quot;reqps&quot;
+            },
+            &quot;overrides&quot;: []
+          },
+          &quot;options&quot;: {
+            &quot;legend&quot;: {
+              &quot;displayMode&quot;: &quot;list&quot;,
+              &quot;placement&quot;: &quot;bottom&quot;,
+              &quot;showLegend&quot;: true
+            },
+            &quot;tooltip&quot;: {
+              &quot;mode&quot;: &quot;multi&quot;
+            }
+          },
+          &quot;targets&quot;: [
+            {
+              &quot;refId&quot;: &quot;A&quot;,
+              &quot;expr&quot;: &quot;sum by (status) (rate(http_requests_total{namespace=\&quot;boutique\&quot;}[2m]))&quot;,
+              &quot;legendFormat&quot;: &quot;{{status}}&quot;,
+              &quot;datasource&quot;: {
+                &quot;type&quot;: &quot;prometheus&quot;,
+                &quot;uid&quot;: &quot;${datasource}&quot;
+              }
+            }
+          ]
+        },
+        {
+          &quot;id&quot;: 6,
+          &quot;type&quot;: &quot;timeseries&quot;,
+          &quot;title&quot;: &quot;Latence p50 / p95 / p99&quot;,
+          &quot;datasource&quot;: {
+            &quot;type&quot;: &quot;prometheus&quot;,
+            &quot;uid&quot;: &quot;${datasource}&quot;
+          },
+          &quot;gridPos&quot;: {
+            &quot;x&quot;: 12,
+            &quot;y&quot;: 5,
+            &quot;w&quot;: 12,
+            &quot;h&quot;: 8
+          },
+          &quot;fieldConfig&quot;: {
+            &quot;defaults&quot;: {
+              &quot;unit&quot;: &quot;s&quot;
+            },
+            &quot;overrides&quot;: []
+          },
+          &quot;options&quot;: {
+            &quot;legend&quot;: {
+              &quot;displayMode&quot;: &quot;list&quot;,
+              &quot;placement&quot;: &quot;bottom&quot;,
+              &quot;showLegend&quot;: true
+            },
+            &quot;tooltip&quot;: {
+              &quot;mode&quot;: &quot;multi&quot;
+            }
+          },
+          &quot;targets&quot;: [
+            {
+              &quot;refId&quot;: &quot;A&quot;,
+              &quot;expr&quot;: &quot;histogram_quantile(0.5, sum by (le) (rate(http_request_duration_seconds_bucket{namespace=\&quot;boutique\&quot;}[5m])))&quot;,
+              &quot;legendFormat&quot;: &quot;p50&quot;,
+              &quot;datasource&quot;: {
+                &quot;type&quot;: &quot;prometheus&quot;,
+                &quot;uid&quot;: &quot;${datasource}&quot;
+              }
+            },
+            {
+              &quot;refId&quot;: &quot;B&quot;,
+              &quot;expr&quot;: &quot;histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace=\&quot;boutique\&quot;}[5m])))&quot;,
+              &quot;legendFormat&quot;: &quot;p95&quot;,
+              &quot;datasource&quot;: {
+                &quot;type&quot;: &quot;prometheus&quot;,
+                &quot;uid&quot;: &quot;${datasource}&quot;
+              }
+            },
+            {
+              &quot;refId&quot;: &quot;C&quot;,
+              &quot;expr&quot;: &quot;histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{namespace=\&quot;boutique\&quot;}[5m])))&quot;,
+              &quot;legendFormat&quot;: &quot;p99&quot;,
+              &quot;datasource&quot;: {
+                &quot;type&quot;: &quot;prometheus&quot;,
+                &quot;uid&quot;: &quot;${datasource}&quot;
+              }
+            }
+          ]
+        },
+        {
+          &quot;id&quot;: 7,
+          &quot;type&quot;: &quot;timeseries&quot;,
+          &quot;title&quot;: &quot;Réplicas disponibles&quot;,
+          &quot;datasource&quot;: {
+            &quot;type&quot;: &quot;prometheus&quot;,
+            &quot;uid&quot;: &quot;${datasource}&quot;
+          },
+          &quot;gridPos&quot;: {
+            &quot;x&quot;: 0,
+            &quot;y&quot;: 13,
+            &quot;w&quot;: 12,
+            &quot;h&quot;: 8
+          },
+          &quot;fieldConfig&quot;: {
+            &quot;defaults&quot;: {
+              &quot;unit&quot;: &quot;none&quot;
+            },
+            &quot;overrides&quot;: []
+          },
+          &quot;options&quot;: {
+            &quot;legend&quot;: {
+              &quot;displayMode&quot;: &quot;list&quot;,
+              &quot;placement&quot;: &quot;bottom&quot;,
+              &quot;showLegend&quot;: true
+            },
+            &quot;tooltip&quot;: {
+              &quot;mode&quot;: &quot;multi&quot;
+            }
+          },
+          &quot;targets&quot;: [
+            {
+              &quot;refId&quot;: &quot;A&quot;,
+              &quot;expr&quot;: &quot;kube_deployment_status_replicas_available{namespace=\&quot;boutique\&quot;}&quot;,
+              &quot;legendFormat&quot;: &quot;{{deployment}}&quot;,
+              &quot;datasource&quot;: {
+                &quot;type&quot;: &quot;prometheus&quot;,
+                &quot;uid&quot;: &quot;${datasource}&quot;
+              }
+            }
+          ]
+        },
+        {
+          &quot;id&quot;: 8,
+          &quot;type&quot;: &quot;timeseries&quot;,
+          &quot;title&quot;: &quot;Mémoire par Pod&quot;,
+          &quot;datasource&quot;: {
+            &quot;type&quot;: &quot;prometheus&quot;,
+            &quot;uid&quot;: &quot;${datasource}&quot;
+          },
+          &quot;gridPos&quot;: {
+            &quot;x&quot;: 12,
+            &quot;y&quot;: 13,
+            &quot;w&quot;: 12,
+            &quot;h&quot;: 8
+          },
+          &quot;fieldConfig&quot;: {
+            &quot;defaults&quot;: {
+              &quot;unit&quot;: &quot;bytes&quot;
+            },
+            &quot;overrides&quot;: []
+          },
+          &quot;options&quot;: {
+            &quot;legend&quot;: {
+              &quot;displayMode&quot;: &quot;list&quot;,
+              &quot;placement&quot;: &quot;bottom&quot;,
+              &quot;showLegend&quot;: true
+            },
+            &quot;tooltip&quot;: {
+              &quot;mode&quot;: &quot;multi&quot;
+            }
+          },
+          &quot;targets&quot;: [
+            {
+              &quot;refId&quot;: &quot;A&quot;,
+              &quot;expr&quot;: &quot;sum by (pod) (container_memory_working_set_bytes{namespace=\&quot;boutique\&quot;,container!=\&quot;\&quot;})&quot;,
+              &quot;legendFormat&quot;: &quot;{{pod}}&quot;,
+              &quot;datasource&quot;: {
+                &quot;type&quot;: &quot;prometheus&quot;,
+                &quot;uid&quot;: &quot;${datasource}&quot;
+              }
+            }
+          ]
+        },
+        {
+          &quot;id&quot;: 9,
+          &quot;type&quot;: &quot;timeseries&quot;,
+          &quot;title&quot;: &quot;Applications Argo CD hors synchro&quot;,
+          &quot;datasource&quot;: {
+            &quot;type&quot;: &quot;prometheus&quot;,
+            &quot;uid&quot;: &quot;${datasource}&quot;
+          },
+          &quot;gridPos&quot;: {
+            &quot;x&quot;: 0,
+            &quot;y&quot;: 21,
+            &quot;w&quot;: 24,
+            &quot;h&quot;: 6
+          },
+          &quot;fieldConfig&quot;: {
+            &quot;defaults&quot;: {
+              &quot;unit&quot;: &quot;none&quot;
+            },
+            &quot;overrides&quot;: []
+          },
+          &quot;options&quot;: {
+            &quot;legend&quot;: {
+              &quot;displayMode&quot;: &quot;list&quot;,
+              &quot;placement&quot;: &quot;bottom&quot;,
+              &quot;showLegend&quot;: true
+            },
+            &quot;tooltip&quot;: {
+              &quot;mode&quot;: &quot;multi&quot;
+            }
+          },
+          &quot;targets&quot;: [
+            {
+              &quot;refId&quot;: &quot;A&quot;,
+              &quot;expr&quot;: &quot;sum by (name) (argocd_app_info{sync_status=\&quot;OutOfSync\&quot;})&quot;,
+              &quot;legendFormat&quot;: &quot;{{name}}&quot;,
+              &quot;datasource&quot;: {
+                &quot;type&quot;: &quot;prometheus&quot;,
+                &quot;uid&quot;: &quot;${datasource}&quot;
+              }
+            }
+          ]
+        }
+      ]
+    }</code></pre>
+  <div class="box warn"><strong>⚠️ Modifier ce dashboard</strong>Si tu le modifies dans Grafana, tes changements sont perdus au prochain redémarrage : la source de vérité est la ConfigMap dans Git. Pour le faire évoluer : modifie-le dans Grafana → <strong>Export → Export as JSON</strong> → remplace le JSON dans <code>ops/dashboard-boutique.yaml</code> → commit → push.</div>
+  <details class="answer"><summary>❓ Comment Grafana trouve-t-il ce dashboard ?</summary>
+  <p>Le Pod Grafana contient un conteneur <strong>sidecar</strong> qui surveille les ConfigMap portant le label <code>grafana_dashboard: "1"</code> (dans tous les namespaces, grâce à <code>searchNamespace: ALL</code>). Il copie leur JSON dans le dossier de provisioning de Grafana, qui les importe sans redémarrer.</p></details>
+</section>
+
+<section id="p6">
+  <h2><span class="num">6</span>Incidents en production</h2>
+  <p>Tous les incidents sont <strong>provoqués par un commit Git</strong> et <strong>corrigés par un commit Git</strong>. Garde trois onglets ouverts : le dashboard <em>Boutique EFI - SLI</em>, <strong>Prometheus → Alerts</strong> et <strong>http://alertmanager.tp.local:&lt;PORT_INGRESS&gt;</strong>.</p>
+
+  <h3>Incident 1 · Pic d'erreurs 5xx</h3>
+<pre class="sh"><code>sed -i '/name: ERROR_PERCENT/{n;s/value: "0"/value: "25"/}' ops/load-generator.yaml
+git commit -am "incident : 25 % d'erreurs" &amp;&amp; git push
+argocd app get boutique-ops --refresh</code></pre>
+  <ol>
+    <li>Grafana : la tuile <em>Taux d'erreurs 5xx</em> passe à l'orange puis au rouge, et la courbe <code>500</code> apparaît.</li>
+    <li>Prometheus → Alerts : <code>BoutiqueTauxErreursEleve</code> passe en <strong>Pending</strong> (condition vraie, délai <code>for: 2m</code> en cours), puis en <strong>Firing</strong>.</li>
+    <li>Alertmanager : l'alerte apparaît avec ses labels <code>severity=critical</code> et <code>team=boutique</code>.</li>
+  </ol>
+<pre class="sh"><code># Correction : annuler le commit
+git revert --no-edit HEAD &amp;&amp; git push
+argocd app get boutique-ops --refresh</code></pre>
+  <details class="answer"><summary>❓ Pourquoi l'alerte passe-t-elle par l'état Pending ?</summary>
+  <p>À cause de <code>for: 2m</code> : la condition doit rester vraie pendant 2 minutes avant de déclencher. Ça évite d'être réveillé par un pic de quelques secondes. Après le revert, il faut aussi attendre que la fenêtre <code>[2m]</code> de <code>rate()</code> ne contienne plus d'erreurs pour que l'alerte se résolve.</p></details>
+
+  <h3>Incident 2 · Lenteur</h3>
+<pre class="sh"><code>sed -i '/name: DELAY_SECONDS/{n;s/value: "0"/value: "1"/}' ops/load-generator.yaml
+git commit -am "incident : réponses lentes" &amp;&amp; git push
+argocd app get boutique-ops --refresh</code></pre>
+  <p>Observe les courbes p50, p95 et p99, puis l'alerte <code>BoutiqueLatenceElevee</code>. Corrige ensuite avec <code>git revert</code>.</p>
+  <details class="answer"><summary>❓ Pourquoi la p50 bouge-t-elle peu alors que la p95 explose ?</summary>
+  <p>Seul un appel sur trois est lent. La médiane (p50) reste donc rapide, mais 5 % des requêtes les plus lentes dépassent largement 500 ms. C'est pourquoi on surveille des <strong>percentiles élevés</strong> et pas la moyenne : une moyenne correcte peut cacher des utilisateurs très mal servis.</p></details>
+
+  <h3>Incident 3 · Backend arrêté par erreur</h3>
+<pre class="sh"><code>sed -i 's/^replicaCount: 2/replicaCount: 0/' values/backend.yaml
+git commit -am "erreur : backend à 0 réplica" &amp;&amp; git push
+argocd app get boutique-backend --refresh
+curl -s -X POST -d test http://boutique.tp.local:&lt;PORT_INGRESS&gt;/echo     # erreur : le backend ne répond plus</code></pre>
+  <p>Observe la tuile <em>Pods backend disponibles</em> et l'alerte <code>BoutiqueBackendIndisponible</code>, qui se déclenche en 1 minute. Corrige avec <code>git revert</code>.</p>
+
+  <h3>Incident 4 · Modification manuelle et self-heal</h3>
+<pre class="sh"><code>kubectl -n boutique scale deployment frontend --replicas=5
+kubectl -n boutique get pods -w           # Argo CD remet 2 réplicas en quelques secondes</code></pre>
+  <p>Essaie maintenant de couper la synchronisation automatique du frontend en CLI :</p>
+<pre class="sh"><code>argocd app set boutique-frontend --sync-policy none
+argocd app get boutique-frontend | grep "Sync Policy"   # quelques secondes plus tard : de nouveau Automated !</code></pre>
+  <details class="answer"><summary>❓ Pourquoi la modification de la politique de synchronisation est-elle annulée ?</summary>
+  <p>L'Application <code>boutique-frontend</code> est elle-même gérée par <code>boutique-root</code>, qui a <code>selfHeal</code> activé. <code>argocd app set</code> modifie l'objet Application dans le cluster, donc <code>boutique-root</code> le voit en écart avec <code>apps/boutique-frontend.yaml</code> et le remet comme dans Git. Avec App of Apps, même la configuration d'Argo CD se change par Git.</p></details>
+  <div class="box task"><strong>🧪 Fais-le proprement</strong>Supprime le bloc <code>automated:</code> de <code>apps/boutique-frontend.yaml</code>, commit, push. Puis refais <code>kubectl scale … --replicas=5</code> : cette fois l'application reste <strong>OutOfSync</strong>. Au bout de 5 minutes, l'alerte <code>ArgoAppDesynchronisee</code> se déclenche (partie 7). Remets ensuite le bloc avec <code>git revert</code>.</div>
+</section>
+
+<section id="p7">
+  <h2><span class="num">7</span>Superviser Argo CD lui-même</h2>
+  <p>Argo CD est un composant critique : s'il ne synchronise plus, plus aucun déploiement ne passe. Ses métriques sont scrapées grâce à :</p>
+  <pre class="yaml"><span class="file">ops/servicemonitor-argocd.yaml</span><code># Superviser Argo CD lui-même : ses 3 composants exposent des métriques Prometheus
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: argocd-metrics                 # application-controller (état des Applications)
+  namespace: argocd
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: argocd-metrics
+  endpoints:
+    - port: metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: argocd-server-metrics          # API / console web
+  namespace: argocd
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: argocd-server-metrics
+  endpoints:
+    - port: metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: argocd-repo-server-metrics     # rendu des manifests (git, helm template)
+  namespace: argocd
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: argocd-repo-server
+  endpoints:
+    - port: metrics</code></pre>
+  <pre class="yaml"><span class="file">ops/prometheusrule-argocd.yaml</span><code># Alertes sur l&#x27;état des Applications Argo CD
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: argocd-alertes
+  namespace: argocd
+spec:
+  groups:
+    - name: argocd
+      rules:
+        - alert: ArgoAppDesynchronisee
+          expr: argocd_app_info{sync_status=&quot;OutOfSync&quot;} == 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: &quot;Application {{ $labels.name }} désynchronisée depuis 5 min&quot;
+            description: &quot;Le cluster ne correspond plus à Git pour {{ $labels.name }} (projet {{ $labels.project }}).&quot;
+        - alert: ArgoAppNonSaine
+          expr: argocd_app_info{health_status!~&quot;Healthy|Progressing&quot;} == 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: &quot;Application {{ $labels.name }} : état {{ $labels.health_status }}&quot;</code></pre>
+<pre class="sh"><code># Dans Prometheus
+argocd_app_info
+sum by (sync_status) (argocd_app_info)
+sum by (health_status) (argocd_app_info)
+rate(argocd_app_sync_total[10m])
+argocd_git_request_total</code></pre>
+  <div class="box task"><strong>🧪 Importer le dashboard officiel</strong>Dans Grafana : <strong>Dashboards → New → Import</strong>, saisis l'ID <code>14584</code> (Argo CD), choisis la source Prometheus, puis <strong>Import</strong>. Le cluster doit avoir accès à internet (grafana.com).</div>
+  <details class="answer"><summary>❓ Ce dashboard importé à la main est-il « GitOps » ?</summary>
+  <p>Non. Il n'existe que dans la base de Grafana (perdue si le Pod redémarre sans stockage persistant). Pour le rendre durable : exporter son JSON et l'ajouter dans une ConfigMap avec le label <code>grafana_dashboard</code>, comme <code>dashboard-boutique.yaml</code>.</p></details>
+</section>
+
+<section id="p8">
+  <h2><span class="num">8</span>Défis bonus</h2>
+  <div class="grid3">
+    <div class="card"><span class="tag t2">MOYEN</span><h4>Notifications</h4><p>Configure Alertmanager pour envoyer les alertes <code>severity=critical</code> vers un webhook Discord ou Slack. L'URL du webhook ne doit pas être dans Git.</p></div>
+    <div class="card"><span class="tag t2">MOYEN</span><h4>Données persistantes</h4><p>Ajoute un volume persistant à Prometheus (<code>storageSpec</code>) et à Grafana, avec une StorageClass. Vérifie que l'historique survit à un redémarrage.</p></div>
+    <div class="card"><span class="tag t3">DIFFICILE</span><h4>SLO et budget d'erreur</h4><p>Objectif : 99 % de requêtes sans erreur sur 30 jours. Écris une alerte de « burn rate » (fenêtres 5 min et 1 h) et un panneau Grafana du budget restant.</p></div>
+  </div>
+  <details class="answer"><summary>💡 Indice : notifications Alertmanager</summary>
+  <p>Avec le Prometheus Operator, on décrit le routage avec une ressource <code>AlertmanagerConfig</code> (dans le namespace <code>monitoring</code>), qui référence un Secret contenant l'URL du webhook. Pour que l'opérateur la prenne en compte, ajoute dans les valeurs : <code>alertmanager.alertmanagerSpec.alertmanagerConfigSelector</code> (ou <code>alertmanagerConfigMatcherStrategy</code>). Le Secret est créé à la main, comme <code>grafana-admin</code>.</p></details>
+  <details class="answer"><summary>💡 Indice : alerte de burn rate</summary>
+<pre class="yaml"><code>- alert: BoutiqueBudgetErreurConsommeVite
+  expr: |
+    (sum(rate(http_requests_total{namespace="boutique",status=~"5.."}[5m]))
+      / sum(rate(http_requests_total{namespace="boutique"}[5m]))) &gt; (14.4 * 0.01)
+    and
+    (sum(rate(http_requests_total{namespace="boutique",status=~"5.."}[1h]))
+      / sum(rate(http_requests_total{namespace="boutique"}[1h]))) &gt; (14.4 * 0.01)
+  labels:
+    severity: critical</code></pre>
+  <p>Un burn rate de 14,4 sur 1 h consomme 2 % du budget mensuel en une heure : c'est le seuil classique d'une alerte urgente (méthode du livre <em>SRE Workbook</em> de Google).</p></details>
+</section>
+
+<section id="depannage">
+  <h2><span class="num">🛠️</span>Dépannage</h2>
+  <table>
+    <tr><th>Symptôme</th><th>Diagnostic</th><th>Cause probable et solution</th></tr>
+    <tr><td><code>monitoring</code> en erreur : <em>annotations: Too long</em></td><td>Message de synchronisation dans la console</td><td><code>ServerSideApply=true</code> manquant dans <code>syncOptions</code>.</td></tr>
+    <tr><td>Applications Boutique en erreur : <em>no matches for kind ServiceMonitor</em></td><td><code>kubectl get crd | grep monitoring.coreos.com</code></td><td>La stack n'est pas encore installée. Attendre (retry), vérifier <code>SkipDryRunOnMissingResource</code>.</td></tr>
+    <tr><td>Grafana en <code>CreateContainerConfigError</code></td><td><code>kubectl -n monitoring describe pod -l app.kubernetes.io/name=grafana</code></td><td>Secret <code>grafana-admin</code> absent ou clés mal nommées (<code>admin-user</code>, <code>admin-password</code>).</td></tr>
+    <tr><td>Cibles Boutique absentes de Prometheus</td><td><code>kubectl get servicemonitor -A</code></td><td><code>serviceMonitorSelectorNilUsesHelmValues</code> pas à <code>false</code>, ou <code>serviceMonitor.enabled</code> oublié.</td></tr>
+    <tr><td>Cibles Argo CD <strong>DOWN</strong></td><td><code>kubectl -n argocd get svc --show-labels | grep metrics</code></td><td>Labels ou nom de port différents selon la version d'Argo CD : adapter les ServiceMonitor.</td></tr>
+    <tr><td>Dashboard Boutique absent de Grafana</td><td><code>kubectl -n monitoring logs deploy/monitoring-grafana -c grafana-sc-dashboard</code></td><td>Label <code>grafana_dashboard</code> manquant, ou JSON invalide.</td></tr>
+    <tr><td>Prometheus en <code>Pending</code> ou <code>OOMKilled</code></td><td><code>kubectl -n monitoring describe pod prometheus-…-0</code></td><td>Pas assez de mémoire sur les nœuds : réduire <code>resources</code> et <code>retention</code>.</td></tr>
+    <tr><td>Alertes <code>TargetDown</code> ou <code>Watchdog</code> au démarrage</td><td>Prometheus → Alerts</td><td><code>Watchdog</code> est normale (elle prouve que la chaîne d'alerte fonctionne). <code>TargetDown</code> : voir les cibles en erreur.</td></tr>
+  </table>
+</section>
+
+<section id="nettoyage">
+  <h2><span class="num">🧹</span>Nettoyage</h2>
+<pre class="sh"><code># Les finalizers suppriment les Applications enfants et toutes leurs ressources
+argocd app delete boutique-root -y
+kubectl get applications -n argocd                 # attendre la disparition des 4 enfants
+kubectl delete ns boutique monitoring --ignore-not-found
+
+# Les CRD du Prometheus Operator restent : les supprimer si besoin
+kubectl get crd -o name | grep monitoring.coreos.com | xargs kubectl delete</code></pre>
+</section>
+
+<section id="validation">
+  <h2><span class="num">✅</span>Grille de validation</h2>
+  <ul class="check">
+    <li><label><input type="checkbox"> J'explique le pattern App of Apps et le multi-source <code>$values</code></label></li>
+    <li><label><input type="checkbox"> <code>boutique-root</code> créée en CLI, 5 Applications Synced / Healthy</label></li>
+    <li><label><input type="checkbox"> J'ai exploré dans la console : sources, paramètres, vue Network, logs, historique</label></li>
+    <li><label><input type="checkbox"> Les cibles Boutique et Argo CD sont UP dans Prometheus</label></li>
+    <li><label><input type="checkbox"> J'ai écrit et compris 3 requêtes PromQL avec <code>rate()</code> et <code>histogram_quantile()</code></label></li>
+    <li><label><input type="checkbox"> Le dashboard « Boutique EFI - SLI » est provisionné depuis Git</label></li>
+    <li><label><input type="checkbox"> Incident 1 : alerte Pending → Firing → résolue après <code>git revert</code></label></li>
+    <li><label><input type="checkbox"> Incident 2 : j'explique la différence p50 / p95</label></li>
+    <li><label><input type="checkbox"> Incident 3 : <code>BoutiqueBackendIndisponible</code> déclenchée puis résolue</label></li>
+    <li><label><input type="checkbox"> Incident 4 : j'explique pourquoi <code>argocd app set</code> est annulé</label></li>
+    <li><label><input type="checkbox"> L'alerte <code>ArgoAppDesynchronisee</code> a été observée</label></li>
+    <li><label><input type="checkbox"> Au moins un défi bonus réussi</label></li>
+  </ul>
+</section>
+
+</main>
+</div>
+<footer>TP Argo CD · Prometheus &amp; Grafana · Boutique EFI<div style="margin-top:8px;font-size:1rem;color:#1d2433"><strong>Khlifi Houcem</strong> · Lead DevSecOps &amp; Cloud</div></footer>
+
+<script>
+// Coloration YAML / shell simple
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function hlYaml(t){
+  return t.split('\n').map(function(l){
+    var ci=-1, q=false;
+    for(var i=0;i<l.length;i++){var c=l[i]; if(c==='"'||c==="'")q=!q; if(c==='#'&&!q&&(i===0||/\s/.test(l[i-1]))){ci=i;break;}}
+    var code=ci>=0?l.slice(0,ci):l, com=ci>=0?l.slice(ci):'';
+    var m=code.match(/^(\s*-?\s*)([A-Za-z0-9_.\/-]+)(:)(.*)$/);
+    var out;
+    if(/^\s*---\s*$/.test(code)) out='<span class="hd">'+esc(code)+'</span>';
+    else if(m) out=esc(m[1])+'<span class="hk">'+esc(m[2])+'</span>'+m[3]+(m[4]?'<span class="hv">'+esc(m[4])+'</span>':'');
+    else out='<span class="hv">'+esc(code)+'</span>';
+    return out+(com?'<span class="hc">'+esc(com)+'</span>':'');
+  }).join('\n');
+}
+function hlSh(t){
+  return t.split('\n').map(function(l){
+    var i=l.indexOf('#');
+    if(i>=0 && (i===0||/\s/.test(l[i-1])) && !/['"]/.test(l.slice(0,i).replace(/'[^']*'|"[^"]*"/g,''))) return esc(l.slice(0,i))+'<span class="hc">'+esc(l.slice(i))+'</span>';
+    return esc(l);
+  }).join('\n');
+}
+document.querySelectorAll('pre').forEach(function(pre){
+  var code=pre.querySelector('code'); if(!code)return;
+  var raw=code.textContent; pre.dataset.raw=raw;
+  if(pre.classList.contains('yaml')) code.innerHTML=hlYaml(raw);
+  else if(pre.classList.contains('sh')) code.innerHTML=hlSh(raw);
+  var b=document.createElement('button'); b.className='copy'; b.textContent='Copier';
+  b.onclick=function(){
+    var done=function(){b.textContent='Copié ✓';setTimeout(function(){b.textContent='Copier';},1500);};
+    try{navigator.clipboard.writeText(raw).then(done,function(){fallback();});}catch(e){fallback();}
+    function fallback(){var ta=document.createElement('textarea');ta.value=raw;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}catch(e){}document.body.removeChild(ta);}
+  };
+  pre.appendChild(b);
+});
+// Progression
+var boxes=document.querySelectorAll('.check input');
+function upd(){var n=0;boxes.forEach(function(b){if(b.checked)n++;});document.getElementById('bar').style.width=(100*n/boxes.length)+'%';}
+boxes.forEach(function(b){b.addEventListener('change',upd);});
+</script>
+</body>
+</html>

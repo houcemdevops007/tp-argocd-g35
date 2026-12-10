@@ -1,0 +1,67 @@
+# Valeurs de kube-prometheus-stack pour le lab (cluster kubeadm sur Proxmox)
+
+# Les composants du control plane kubeadm écoutent sur 127.0.0.1 : non scrapables
+# par défaut => on les désactive pour éviter de fausses alertes TargetDown
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+prometheus:
+  prometheusSpec:
+    retention: 2d
+    # Prendre en compte TOUS les ServiceMonitor / PodMonitor / PrometheusRule du cluster,
+    # pas seulement ceux qui portent le label "release: monitoring"
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+      limits:
+        memory: 1536Mi
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hosts:
+      - prometheus.tp.local
+    paths:
+      - /
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hosts:
+      - alertmanager.tp.local
+    paths:
+      - /
+
+grafana:
+  defaultDashboardsTimezone: Europe/Paris
+  admin:
+    existingSecret: grafana-admin          # créé à la main : pas de mot de passe dans Git
+    userKey: admin-user
+    passwordKey: admin-password
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hosts:
+      - grafana.tp.local
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard             # toute ConfigMap avec ce label devient un dashboard
+      searchNamespace: ALL

@@ -1,0 +1,22 @@
+# Application RACINE ("App of Apps") : elle déploie les Applications du dossier apps/
+# ⚠️ Remplacer TON_COMPTE par ton compte GitHub dans TOUS les fichiers du dépôt
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: boutique-root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/TON_COMPTE/tp-argocd-g35.git
+    targetRevision: main
+    path: apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd                    # les Applications enfants sont créées dans argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

@@ -1,0 +1,25 @@
+# Alertes sur l'état des Applications Argo CD
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: argocd-alertes
+  namespace: argocd
+spec:
+  groups:
+    - name: argocd
+      rules:
+        - alert: ArgoAppDesynchronisee
+          expr: argocd_app_info{sync_status="OutOfSync"} == 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Application {{ $labels.name }} désynchronisée depuis 5 min"
+            description: "Le cluster ne correspond plus à Git pour {{ $labels.name }} (projet {{ $labels.project }})."
+        - alert: ArgoAppNonSaine
+          expr: argocd_app_info{health_status!~"Healthy|Progressing"} == 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Application {{ $labels.name }} : état {{ $labels.health_status }}"

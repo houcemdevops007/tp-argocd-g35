@@ -1,0 +1,20 @@
+# Service backend de la Boutique : API + cache Redis
+fullnameOverride: backend          # Service "backend", Deployment "backend"
+replicaCount: 2
+
+ui:
+  message: "Boutique EFI - service backend"
+
+redis:
+  enabled: true                    # cache Redis déployé avec le backend
+
+serviceMonitor:
+  enabled: true                    # Prometheus scrape /metrics (port 9797)
+  interval: 15s
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi

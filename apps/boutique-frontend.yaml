@@ -1,0 +1,39 @@
+# Service frontend de la Boutique (chart podinfo, valeurs dans values/frontend.yaml)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: boutique-frontend
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  sources:
+    - repoURL: https://stefanprodan.github.io/podinfo
+      chart: podinfo
+      targetRevision: 6.15.0
+      helm:
+        releaseName: boutique-frontend
+        valueFiles:
+          - $values/values/frontend.yaml
+    - repoURL: https://github.com/TON_COMPTE/tp-argocd-g35.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: boutique
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - SkipDryRunOnMissingResource=true     # ServiceMonitor : CRD installée par l'app "monitoring"
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m

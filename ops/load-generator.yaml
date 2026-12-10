@@ -1,0 +1,52 @@
+# Générateur de trafic : simule des clients de la Boutique
+# Les scénarios d'incident se pilotent EN MODIFIANT CE FICHIER DANS GIT
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: load-generator
+  namespace: boutique
+  labels:
+    app: load-generator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: load-generator
+  template:
+    metadata:
+      labels:
+        app: load-generator
+    spec:
+      containers:
+        - name: client
+          image: curlimages/curl:8.11.1
+          env:
+            - name: TARGET
+              value: http://frontend:9898
+            - name: ERROR_PERCENT          # % de boucles qui appellent /status/500 (0 = aucun)
+              value: "0"
+            - name: DELAY_SECONDS          # si > 0 : appelle /delay/N à chaque boucle (lenteur)
+              value: "0"
+          command:
+            - sh
+            - -c
+            - |
+              i=0
+              while true; do
+                i=$((i+1))
+                curl -s -o /dev/null "$TARGET/"
+                curl -s -o /dev/null -X POST -d "commande-$i" "$TARGET/echo"
+                if [ "$ERROR_PERCENT" -gt 0 ] && [ $((i % 100)) -lt "$ERROR_PERCENT" ]; then
+                  curl -s -o /dev/null "$TARGET/status/500"
+                fi
+                if [ "$DELAY_SECONDS" -gt 0 ]; then
+                  curl -s -o /dev/null "$TARGET/delay/$DELAY_SECONDS"
+                fi
+                sleep 0.2
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 32Mi

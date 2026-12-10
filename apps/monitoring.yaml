@@ -1,0 +1,40 @@
+# Stack de supervision : Prometheus Operator + Prometheus + Alertmanager + Grafana
+# + kube-state-metrics + node-exporter (chart officiel prometheus-community)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  sources:                                    # multi-source : le chart vient d'un dépôt Helm…
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 94.2.2                  # version épinglée (bonne pratique)
+      helm:
+        releaseName: monitoring
+        valueFiles:
+          - $values/values/kube-prometheus-stack.yaml
+    - repoURL: https://github.com/TON_COMPTE/tp-argocd-g35.git   # …et les valeurs de NOTRE dépôt Git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true                  # CRD trop volumineuses pour un apply classique
+    retry:
+      limit: 5
+      backoff:
+        duration: 20s
+        factor: 2
+        maxDuration: 5m

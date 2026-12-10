@@ -1,0 +1,29 @@
+# Service frontend de la Boutique : exposé aux utilisateurs, appelle le backend
+fullnameOverride: frontend
+replicaCount: 2
+
+backend: http://backend:9898/echo  # les POST /echo sont relayés au backend
+
+ui:
+  color: "#326ce5"
+  message: "Boutique EFI - bienvenue !"
+
+serviceMonitor:
+  enabled: true
+  interval: 15s
+
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: boutique.tp.local
+      paths:
+        - path: /
+          pathType: Prefix
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi

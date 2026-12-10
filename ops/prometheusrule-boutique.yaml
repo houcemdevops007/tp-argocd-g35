@@ -1,0 +1,51 @@
+# Règles d'alerte métier de la Boutique (lues par Prometheus Operator)
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: boutique-alertes
+  namespace: boutique
+spec:
+  groups:
+    - name: boutique.sli
+      rules:
+        # Règles d'enregistrement : précalculent les indicateurs (utilisés par Grafana et les alertes)
+        - record: boutique:http_requests:rate2m
+          expr: sum by (service) (rate(http_requests_total{namespace="boutique"}[2m]))
+        - record: boutique:http_errors:ratio2m
+          expr: |
+            sum(rate(http_requests_total{namespace="boutique", status=~"5.."}[2m]))
+            /
+            sum(rate(http_requests_total{namespace="boutique"}[2m]))
+        - record: boutique:http_latency:p95_5m
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le, service) (rate(http_request_duration_seconds_bucket{namespace="boutique"}[5m])))
+    - name: boutique.alertes
+      rules:
+        - alert: BoutiqueTauxErreursEleve
+          expr: boutique:http_errors:ratio2m > 0.05
+          for: 2m
+          labels:
+            severity: critical
+            team: boutique
+          annotations:
+            summary: "Plus de 5 % de réponses 5xx sur la Boutique"
+            description: "Taux d'erreurs actuel : {{ $value | humanizePercentage }}."
+        - alert: BoutiqueLatenceElevee
+          expr: max(boutique:http_latency:p95_5m) > 0.5
+          for: 2m
+          labels:
+            severity: warning
+            team: boutique
+          annotations:
+            summary: "Latence p95 supérieure à 500 ms"
+            description: "p95 actuel : {{ $value | humanizeDuration }}."
+        - alert: BoutiqueBackendIndisponible
+          expr: kube_deployment_status_replicas_available{namespace="boutique", deployment="backend"} < 1
+          for: 1m
+          labels:
+            severity: critical
+            team: boutique
+          annotations:
+            summary: "Aucun Pod backend disponible"
+            description: "Le Deployment backend n'a plus de réplica disponible."
