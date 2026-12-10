@@ -70,6 +70,7 @@
 <div class="layout">
 <nav>
   <h3>Sommaire</h3>
+  <a href="https://github.com/houcemdevops007/tp-argocd-g35" target="_blank" rel="noopener">📦 Dépôt GitHub du TP</a>
   <a href="#contexte">Contexte &amp; objectifs</a>
   <a href="#archi">Architecture</a>
   <a href="#p0">0. Préparer</a>
@@ -91,6 +92,12 @@
 
 <section id="contexte">
   <h2><span class="num">🎯</span>Contexte et objectifs</h2>
+  <div class="box ok"><strong>📦 Dépôt du TP</strong>
+  <p style="margin:6px 0">Tous les fichiers du TP (Applications Argo CD, valeurs Helm, alertes, dashboard) sont dans le dépôt :<br>
+  <a href="https://github.com/houcemdevops007/tp-argocd-g35" target="_blank" rel="noopener" style="font-size:1.05rem;font-weight:700">https://github.com/houcemdevops007/tp-argocd-g35</a></p>
+  <p style="margin:6px 0 0">Commence par le <strong>forker</strong> (bouton <em>Fork</em> sur GitHub, fork public), puis clone <strong>ton</strong> fork :</p>
+<pre class="sh" style="margin:8px 0 0"><code>git clone https://github.com/TON_COMPTE/tp-argocd-g35.git
+cd tp-argocd-g35</code></pre></div>
   <div class="box info"><strong>🏢 La situation</strong>L'entreprise lance <strong>« Boutique EFI »</strong>, une application web composée d'un <strong>frontend</strong>, d'un <strong>backend</strong> et d'un <strong>cache Redis</strong>. L'équipe SRE exige qu'aucune application n'aille en production sans <strong>supervision</strong> : métriques, tableaux de bord et alertes. Tout est déployé et modifié <strong>uniquement par Git</strong>, via Argo CD.</div>
   <h3>À la fin du TP, tu sauras</h3>
   <ul>
@@ -184,7 +191,7 @@
 <section id="p0">
   <h2><span class="num">0</span>Préparer</h2>
   <h3>0.1 Forker et cloner le dépôt</h3>
-  <p>Sur GitHub, ouvre <code>https://github.com/houcemdevops007/tp-argocd-g35</code> et clique sur <strong>Fork</strong>. Garde le fork <strong>public</strong> : Argo CD le lira sans identifiants.</p>
+  <p>Sur GitHub, ouvre <a href="https://github.com/houcemdevops007/tp-argocd-g35" target="_blank" rel="noopener"><code>https://github.com/houcemdevops007/tp-argocd-g35</code></a> et clique sur <strong>Fork</strong>. Garde le fork <strong>public</strong> : Argo CD le lira sans identifiants.</p>
 <pre class="sh"><code>git clone https://github.com/TON_COMPTE/tp-argocd-g35.git
 cd tp-argocd-g35
 ls</code></pre>
